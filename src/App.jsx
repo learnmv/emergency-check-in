@@ -19,6 +19,10 @@ function approximateCoordinate(value) {
   return Math.round(value * 1000) / 1000
 }
 
+function formatCheckin(row, time = 'recently') {
+  return { ...row, time, initials: row.name.split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'blue' }
+}
+
 function App() {
   const [checkins, setCheckins] = useState(seedCheckins)
   const [activeTab, setActiveTab] = useState('all')
@@ -39,14 +43,19 @@ function App() {
     let mounted = true
     supabase.from('checkins').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
       if (!mounted || !data) return
-      setCheckins(data.map((row) => ({ ...row, time: 'recently', initials: row.name.split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'blue' })))
+      setCheckins(data.map((row) => formatCheckin(row)))
     })
     supabase.from('incident_resources').select('*').order('name').then(({ data }) => {
       if (mounted && data?.length) setResources(data)
     })
     const channel = supabase.channel('public:checkins')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'checkins' }, ({ new: row }) => {
-        setCheckins((current) => current.some((item) => String(item.id) === String(row.id)) ? current : [{ ...row, initials: row.name.split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'blue', time: 'just now' }, ...current])
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins' }, ({ eventType, new: row, old }) => {
+        setCheckins((current) => {
+          if (eventType === 'INSERT') return current.some((item) => String(item.id) === String(row.id)) ? current : [formatCheckin(row, 'just now'), ...current]
+          if (eventType === 'UPDATE') return current.map((item) => String(item.id) === String(row.id) ? formatCheckin(row, 'just now') : item)
+          if (eventType === 'DELETE') return current.filter((item) => String(item.id) !== String(old.id))
+          return current
+        })
       })
       .subscribe((channelStatus) => setLive(channelStatus === 'SUBSCRIBED'))
     return () => { mounted = false; supabase.removeChannel(channel) }
