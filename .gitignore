@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.git-codex/
+.env
+.env.local
+.DS_Store
+.vercel/
+.vercel-data/
+
+.vercel
