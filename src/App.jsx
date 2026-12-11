@@ -15,6 +15,10 @@ const seedResources = [
   { id: 'r3', name: 'SOMA Charging Hub', category: 'charging', address: '350 8th St', latitude: 37.7741, longitude: -122.4106, detail: 'Phone charging and water' },
 ]
 
+function approximateCoordinate(value) {
+  return Math.round(value * 1000) / 1000
+}
+
 function App() {
   const [checkins, setCheckins] = useState(seedCheckins)
   const [activeTab, setActiveTab] = useState('all')
@@ -27,6 +31,8 @@ function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [resources, setResources] = useState(seedResources)
   const [resourceCategory, setResourceCategory] = useState('all')
+  const [location, setLocation] = useState(null)
+  const [locationStatus, setLocationStatus] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -54,14 +60,23 @@ function App() {
   async function submitCheckin(event) {
     event.preventDefault()
     if (!name.trim() || !neighborhood.trim()) return
-    const record = { name: name.trim(), neighborhood: neighborhood.trim(), status, note: note.trim() || 'No additional message.', time: 'just now', initials: name.trim().split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'green' }
+    const record = { name: name.trim(), neighborhood: neighborhood.trim(), status, note: note.trim() || 'No additional message.', latitude: location?.latitude, longitude: location?.longitude, location_visibility: location ? 'approximate' : 'hidden', time: 'just now', initials: name.trim().split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'green' }
     if (supabase) {
-      const { data, error } = await supabase.from('checkins').insert({ name: record.name, neighborhood: record.neighborhood, status: record.status, note: record.note }).select().single()
+      const { data, error } = await supabase.from('checkins').insert({ name: record.name, neighborhood: record.neighborhood, status: record.status, note: record.note, latitude: record.latitude, longitude: record.longitude, location_visibility: record.location_visibility }).select().single()
       if (error) { window.alert('Could not save your check-in. Please try again.'); return }
       if (data) record.id = data.id
     }
     setCheckins((current) => [record, ...current])
-    setName(''); setNeighborhood(''); setNote(''); setStatus('safe'); setShowForm(false)
+    setName(''); setNeighborhood(''); setNote(''); setStatus('safe'); setLocation(null); setLocationStatus(''); setShowForm(false)
+  }
+
+  function useMyLocation() {
+    if (!navigator.geolocation) { setLocationStatus('Location is not available in this browser.'); return }
+    setLocationStatus('Finding your approximate area…')
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setLocation({ latitude: approximateCoordinate(coords.latitude), longitude: approximateCoordinate(coords.longitude) })
+      setLocationStatus('Approximate location attached · precise coordinates are never stored.')
+    }, () => setLocationStatus('Location permission was declined. You can still check in without it.'))
   }
 
   return <div className="app-shell">
@@ -76,7 +91,7 @@ function App() {
       <section className="content-grid"><div className="feed-panel"><div className="section-heading"><div><div className="eyebrow">COMMUNITY FEED</div><h2>Latest check-ins</h2></div><button className="primary-button" onClick={() => setShowForm(true)}><Check size={17} /> Check in now</button></div><div className="filter-row">{[['all', 'All updates'], ['safe', 'Safe'], ['needs help', 'Needs help']].map(([value, label]) => <button key={value} className={activeTab === value ? 'filter active' : 'filter'} onClick={() => setActiveTab(value)}>{label}{value === 'all' ? ` ${checkins.length + 132}` : ''}</button>)}</div><div className="feed-list">{filtered.map((item) => <article className="checkin-card" key={item.id}><div className={`person-avatar ${item.color}`}>{item.initials}</div><div className="checkin-body"><div className="checkin-top"><div><strong>{item.name}</strong><span className={`status-tag ${item.status === 'safe' ? 'safe' : 'help'}`}>{item.status === 'safe' ? 'Safe' : 'Needs help'}</span></div><time>{item.time}</time></div><div className="location"><MapPin size={14} /> {item.neighborhood}</div><p>{item.note}</p><div className="card-actions"><button><MessageSquare size={14} /> Reply</button><button><Check size={14} /> Acknowledge</button></div></div></article>)}</div></div><aside className="aside-panel"><div className="section-heading compact"><div><div className="eyebrow">YOUR STATUS</div><h2>Let people know</h2></div></div><div className="status-preview"><div className="big-check"><Check size={25} /></div><strong>Not checked in yet</strong><p>A quick update helps your circle stay calm and coordinated.</p><button className="secondary-button" onClick={() => setShowForm(true)}>Share my status</button></div><div className="safety-note"><ShieldCheck size={18} /><div><strong>Your privacy matters</strong><p>Only your first name and neighborhood are shown publicly.</p></div></div></aside></section>
       <footer><span><Radio size={14} /> SignalSafe is a community coordination tool, not an emergency service.</span><span>Powered by <strong>Supabase</strong> · <a href="https://github.com/learnmv/emergency-check-in">Open source</a></span></footer>
     </main>
-    {showForm && <div className="modal-backdrop" onClick={() => setShowForm(false)}><div className="modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setShowForm(false)}>×</button><div className="eyebrow">QUICK CHECK-IN</div><h2>How are you doing?</h2><p className="modal-subtitle">Your update will appear in the community feed.</p><form onSubmit={submitCheckin}><label>Name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="First name or initials" required /></label><label>Neighborhood<input value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} placeholder="e.g. Noe Valley" required /></label><label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="safe">I’m safe</option><option value="needs help">I need help</option></select></label><label>Message <span className="optional">optional</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Anything neighbors should know?" rows="3" /></label><button className="primary-button full" type="submit"><Check size={17} /> Post check-in</button></form></div></div>}
+    {showForm && <div className="modal-backdrop" onClick={() => setShowForm(false)}><div className="modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setShowForm(false)}>×</button><div className="eyebrow">QUICK CHECK-IN</div><h2>How are you doing?</h2><p className="modal-subtitle">Your update will appear in the community feed.</p><form onSubmit={submitCheckin}><label>Name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="First name or initials" required /></label><label>Neighborhood<input value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} placeholder="e.g. Noe Valley" required /></label><label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="safe">I’m safe</option><option value="needs help">I need help</option></select></label><label>Message <span className="optional">optional</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Anything neighbors should know?" rows="3" /></label><div className="location-sharing"><div><strong>Share approximate location</strong><span>{locationStatus || 'Rounds your location to a neighborhood-level point.'}</span></div><button type="button" className="location-button" onClick={useMyLocation}><MapPin size={14} /> {location ? 'Location added' : 'Use my location'}</button></div><button className="primary-button full" type="submit"><Check size={17} /> Post check-in</button></form></div></div>}
   </div>
 }
 
