@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, Bell, Check, ChevronDown, CircleHelp, MapPin, MessageSquare, Radio, ShieldCheck, Users } from 'lucide-react'
 import { supabase } from './main.jsx'
+import IncidentMap from './IncidentMap.jsx'
 
 const seedCheckins = [
-  { id: '1', name: 'Maya R.', neighborhood: 'Mission District', status: 'safe', note: 'Sheltering with two neighbors. We have water and power.', time: '2 min ago', initials: 'MR', color: 'coral' },
-  { id: '2', name: 'Jordan K.', neighborhood: 'SOMA', status: 'safe', note: 'Safe at home. Cell service is intermittent.', time: '4 min ago', initials: 'JK', color: 'blue' },
-  { id: '3', name: 'Lena P.', neighborhood: 'Bernal Heights', status: 'needs help', note: 'Looking for medication pickup near Cortland Ave.', time: '7 min ago', initials: 'LP', color: 'gold' },
+  { id: '1', name: 'Maya R.', neighborhood: 'Mission District', status: 'safe', note: 'Sheltering with two neighbors. We have water and power.', latitude: 37.7599, longitude: -122.4148, time: '2 min ago', initials: 'MR', color: 'coral' },
+  { id: '2', name: 'Jordan K.', neighborhood: 'SOMA', status: 'safe', note: 'Safe at home. Cell service is intermittent.', latitude: 37.7785, longitude: -122.4056, time: '4 min ago', initials: 'JK', color: 'blue' },
+  { id: '3', name: 'Lena P.', neighborhood: 'Bernal Heights', status: 'needs help', note: 'Looking for medication pickup near Cortland Ave.', latitude: 37.7428, longitude: -122.4148, time: '7 min ago', initials: 'LP', color: 'gold' },
+]
+
+const seedResources = [
+  { id: 'r1', name: 'Mission High Shelter', category: 'shelter', address: '3750 18th St', latitude: 37.7614, longitude: -122.4238, detail: 'Open · capacity available' },
+  { id: 'r2', name: 'Zuckerberg General', category: 'hospital', address: '1001 Potrero Ave', latitude: 37.7562, longitude: -122.4065, detail: 'Emergency department' },
+  { id: 'r3', name: 'SOMA Charging Hub', category: 'charging', address: '350 8th St', latitude: 37.7741, longitude: -122.4106, detail: 'Phone charging and water' },
 ]
 
 function App() {
@@ -17,6 +24,8 @@ function App() {
   const [status, setStatus] = useState('safe')
   const [note, setNote] = useState('')
   const [live, setLive] = useState(Boolean(supabase))
+  const [selectedId, setSelectedId] = useState(null)
+  const [resources] = useState(seedResources)
 
   useEffect(() => {
     if (!supabase) return
@@ -57,6 +66,7 @@ function App() {
     </header>
     <main>
       <section className="incident-banner"><div className="incident-icon"><Activity size={22} /></div><div className="incident-copy"><div className="eyebrow">ACTIVE INCIDENT <span>•</span> SAN FRANCISCO</div><h1>Earthquake response</h1><p>Stay connected. Share your status so neighbors know who is safe and who needs support.</p></div><button className="incident-menu">View details <ChevronDown size={16} /></button></section>
+      <section className="map-panel"><div className="section-heading"><div><div className="eyebrow">LIVE INCIDENT MAP</div><h2>See where support is needed</h2></div><span className="map-caption"><span className="pulse-dot" /> updates every few seconds</span></div><IncidentMap checkins={filtered} resources={resources} selectedId={selectedId} onSelect={setSelectedId} /></section>
       <section className="stats-grid"><div className="stat-card"><div className="stat-icon green"><ShieldCheck size={20} /></div><div><span>Checked in safe</span><strong>{safeCount + 124}</strong><small><span className="up">↗ 18%</span> since last hour</small></div></div><div className="stat-card"><div className="stat-icon coral"><CircleHelp size={20} /></div><div><span>Need support</span><strong>{helpCount + 8}</strong><small>2 requests nearby</small></div></div><div className="stat-card"><div className="stat-icon blue"><Users size={20} /></div><div><span>Community online</span><strong>248</strong><small><span className="up">●</span> updating live</small></div></div></section>
       <section className="content-grid"><div className="feed-panel"><div className="section-heading"><div><div className="eyebrow">COMMUNITY FEED</div><h2>Latest check-ins</h2></div><button className="primary-button" onClick={() => setShowForm(true)}><Check size={17} /> Check in now</button></div><div className="filter-row">{[['all', 'All updates'], ['safe', 'Safe'], ['needs help', 'Needs help']].map(([value, label]) => <button key={value} className={activeTab === value ? 'filter active' : 'filter'} onClick={() => setActiveTab(value)}>{label}{value === 'all' ? ` ${checkins.length + 132}` : ''}</button>)}</div><div className="feed-list">{filtered.map((item) => <article className="checkin-card" key={item.id}><div className={`person-avatar ${item.color}`}>{item.initials}</div><div className="checkin-body"><div className="checkin-top"><div><strong>{item.name}</strong><span className={`status-tag ${item.status === 'safe' ? 'safe' : 'help'}`}>{item.status === 'safe' ? 'Safe' : 'Needs help'}</span></div><time>{item.time}</time></div><div className="location"><MapPin size={14} /> {item.neighborhood}</div><p>{item.note}</p><div className="card-actions"><button><MessageSquare size={14} /> Reply</button><button><Check size={14} /> Acknowledge</button></div></div></article>)}</div></div><aside className="aside-panel"><div className="section-heading compact"><div><div className="eyebrow">YOUR STATUS</div><h2>Let people know</h2></div></div><div className="status-preview"><div className="big-check"><Check size={25} /></div><strong>Not checked in yet</strong><p>A quick update helps your circle stay calm and coordinated.</p><button className="secondary-button" onClick={() => setShowForm(true)}>Share my status</button></div><div className="safety-note"><ShieldCheck size={18} /><div><strong>Your privacy matters</strong><p>Only your first name and neighborhood are shown publicly.</p></div></div></aside></section>
       <footer><span><Radio size={14} /> SignalSafe is a community coordination tool, not an emergency service.</span><span>Powered by <strong>Supabase</strong> · <a href="https://github.com/learnmv/emergency-check-in">Open source</a></span></footer>
