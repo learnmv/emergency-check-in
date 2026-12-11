@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, Bell, Check, ChevronDown, CircleHelp, MapPin, MessageSquare, Radio, ShieldCheck, Users } from 'lucide-react'
-import { supabase } from './main.jsx'
+import { supabase } from './lib/supabase.js'
 import IncidentMap from './IncidentMap.jsx'
 
 const seedCheckins = [
