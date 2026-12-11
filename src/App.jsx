@@ -25,7 +25,7 @@ function App() {
   const [note, setNote] = useState('')
   const [live, setLive] = useState(Boolean(supabase))
   const [selectedId, setSelectedId] = useState(null)
-  const [resources] = useState(seedResources)
+  const [resources, setResources] = useState(seedResources)
 
   useEffect(() => {
     if (!supabase) return
@@ -33,6 +33,9 @@ function App() {
     supabase.from('checkins').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
       if (!mounted || !data) return
       setCheckins(data.map((row) => ({ ...row, time: 'recently', initials: row.name.split(' ').map((part) => part[0]).join('').slice(0, 2), color: 'blue' })))
+    })
+    supabase.from('incident_resources').select('*').order('name').then(({ data }) => {
+      if (mounted && data?.length) setResources(data)
     })
     const channel = supabase.channel('public:checkins')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'checkins' }, ({ new: row }) => {
