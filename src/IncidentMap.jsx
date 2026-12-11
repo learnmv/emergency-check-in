@@ -1,9 +1,18 @@
-import { CircleMarker, MapContainer, Popup, TileLayer, ZoomControl } from 'react-leaflet'
+import { CircleMarker, MapContainer, Popup, TileLayer, ZoomControl, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 
 const SAN_FRANCISCO = [37.7749, -122.4194]
 
 const markerColor = (status) => status === 'needs help' ? '#d1765d' : '#4d9b73'
+
+function LocateControl() {
+  const map = useMap()
+  function locate() {
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(({ coords }) => map.flyTo([coords.latitude, coords.longitude], 14, { duration: 1 }))
+  }
+  return <button className="map-locate" type="button" onClick={locate}><span>⌖</span> Center on me</button>
+}
 
 export default function IncidentMap({ checkins, resources = [], selectedId, onSelect }) {
   return <div className="incident-map" aria-label="Live incident map of San Francisco">
@@ -13,6 +22,7 @@ export default function IncidentMap({ checkins, resources = [], selectedId, onSe
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <ZoomControl position="bottomright" />
+      <LocateControl />
       {resources.map((resource) => <CircleMarker
         key={`resource-${resource.id || resource.name}`}
         center={[resource.latitude, resource.longitude]}
